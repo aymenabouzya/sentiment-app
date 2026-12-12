@@ -1,46 +1,85 @@
-# sentiment-app : dépôt du binôme
+# sentiment-app
 
-Application fil rouge du cours *Développement et déploiement d'applications intelligentes*.
-Ce dépôt grandit chaque semaine ; la semaine 1 met en place le cadrage et l'environnement.
+Application pédagogique fil rouge pour le cours *Développement et déploiement
+d'applications intelligentes*. Le dépôt réunit le cadrage, le modèle de
+sentiment, l'API FastAPI, l'interface Streamlit, le déploiement Docker Compose
+(TP6) et un assistant RAG local sur les supports de cours (TP7).
 
-## Installation (3 commandes)
+## Architecture
 
-```bash
-python -m venv .venv
-source .venv/bin/activate        # Windows PowerShell : .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+- `src/`: entraînement, évaluation et prédiction du modèle de sentiment.
+- `api/`: API FastAPI (`/health`, `/predict`) et routes RAG (`/v1/rag/*`).
+- `ui/`: interface Streamlit pour un avis, un fichier CSV et l'assistant du cours.
+- `rag/`, `llm/`: index Chroma, embeddings, génération locale et validation des citations.
+- `TP6/`, `data/corpus/`, `docs/`: énoncés, guides, supports et comptes rendus.
+- `tests/`: tests API, interface, modèle, conteneurisation et RAG.
+
+## Installation locale
+
+Python 3.11 ou plus récent est recommandé. Depuis la racine du dépôt :
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python src\make_demo.py
+python src\train.py
+Copy-Item .env.example .env
 ```
 
-## Vérifier son installation
+Sous Linux/macOS, activez l'environnement avec `source .venv/bin/activate` et
+remplacez les séparateurs Windows par `/`.
 
-```bash
-python scripts/check_setup.py    # diagnostic lisible : versions, dossiers, Git
-pytest -q                        # mêmes vérifications sous forme de tests
+Lancer l'API et l'interface dans deux terminaux :
+
+```powershell
+uvicorn api.main:app --reload
+streamlit run ui/app.py
 ```
 
-La démarche complète de test, étape par étape, est dans `TESTS.md`.
+L'API est disponible sur `http://localhost:8000`; l'interface sur
+`http://localhost:8501`.
 
-## Structure
+## Assistant RAG local (TP7)
 
-```text
-sentiment-app/
-├── README.md
-├── TP1-ENONCE.md    # énoncé du TP de la semaine 1
-├── TESTS.md         # démarche à suivre pour le test
-├── requirements.txt
-├── .gitignore
-├── data/            # jeux de données (versionnés par DVC à partir de la semaine 7)
-├── models/          # modèles entraînés (jamais dans Git)
-├── app/             # API FastAPI (semaine 3)
-├── ui/              # Streamlit (semaine 5)
-├── tests/           # pytest (semaine 1 : tests d'environnement)
-├── scripts/         # utilitaires (check_setup, nouveau cas de cadrage)
-└── docs/cadrage/    # fiches de cadrage du TP1
+Le RAG est facultatif. Il utilise Ollama sur la machine et un modèle
+d'embeddings téléchargé une fois. Suivez `data/corpus/TP7_prerequis.md` pour
+installer Ollama, PyTorch CPU et les dépendances de `requirements-rag.txt`.
+Après avoir préparé ces dépendances et le modèle d'embedding :
+
+1. Dans `.env`, réglez `RAG_ENABLED=1` (la valeur par défaut est `0`).
+2. Vérifiez les valeurs `LLM_BASE_URL`, `LLM_MODEL` et `EMB_MODEL`.
+3. Lancez `python -m rag.ingest`, puis redémarrez `uvicorn api.main:app`.
+
+L'onglet « Assistant du cours » utilise alors `/v1/rag/ask`. En l'absence de
+serveur Ollama, d'index ou de dépendances RAG, utilisez l'application de
+sentiment seule.
+
+## Docker Compose (TP6)
+
+Avec Docker démarré, un modèle entraîné et un `.env` local :
+
+```powershell
+docker compose up --build --wait
 ```
 
-## Membres du binôme
+Compose lance l'API de sentiment et l'interface. L'image de base n'embarque
+pas les dépendances RAG ni Ollama : le RAG reste désactivé dans Compose afin de
+garder le déploiement léger. Les autres paramètres sont dans `.env.example`.
+Ne versionnez jamais `.env`, les modèles `.joblib` ou l'index `data/chroma/`.
 
-| Rôle | Nom | Identifiant GitHub | Travail de la semaine 1 |
-| --- | --- | --- | --- |
-| Membre A | aymenabouzya | [@aymenabouzya](https://github.com/aymenabouzya) | Cadrage, environnement et structure initiale du dépôt |
-| Membre B | Yassine benkassou | yassinebenkassou17@gmail.com | Vérification du dépôt et contributions TP1 |
+## Vérification
+
+```powershell
+python -m pytest -q
+python -m pytest -q tests\test_api.py tests\test_tp6_conformite.py
+python -m pytest -q tests\test_rag.py
+```
+
+Les tests du RAG utilisent un faux LLM et un index temporaire; ils ne
+n'appellent pas Ollama. Le test de réception Docker est distinct :
+`python scripts\smoke_test.py`.
+
+Les énoncés, marches à suivre et rapports des TP1 à TP7 sont conservés dans le
+dépôt. Les comptes rendus `docs/semaine*.md` sont des éléments pédagogiques
+historiques; adaptez les mesures à vos propres exécutions.

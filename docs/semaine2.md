@@ -1,3 +1,8 @@
-Les 7 erreurs sont principalement des avis mitigés dont la seconde moitié inverse le sentiment initial, car le modèle TF-IDF ignore l'ordre des mots.
-Ces exemples montrent qu'un sac de mots compte les termes positifs et négatifs sans comprendre le retournement introduit par « mais finalement » ou « sauf que ensuite ».
-Pour corriger ces erreurs, il faudrait utiliser des embeddings ou des représentations séquentielles capables de modéliser le contexte, comme prévu dans les semaines ultérieures du cours.
+# Semaine 2 : modèle de sentiment, observations
+
+Sur le jeu de démonstration de 58 avis de test, le modèle a commis 7 erreurs.
+Elles concernaient surtout des avis mitigés dont la seconde partie inverse le
+sentiment initial : TF-IDF compte les mots, mais ne représente pas leur ordre
+ni le retournement introduit par « mais » ou « sauf que ». Une représentation
+qui prend en compte le contexte ou l'ordre des mots pourrait mieux traiter ces
+cas, au prix d'un modèle plus complexe.

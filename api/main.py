@@ -1,85 +1,44 @@
-"""API REST du classifier de sentiment (TP3).
-
-Lancer : uvicorn api.main:app --reload
-Doc    : http://localhost:8000/docs
-"""
-import logging
+import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
+from dotenv import load_dotenv
+from fastapi import FastAPI
 
-from api.model import load_model
-from api.schemas import HealthResponse, PredictRequest, PredictResponse
+load_dotenv()
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-logger = logging.getLogger("sentiment_api")
+from api.model import model, predict  # noqa: E402
+from api.schemas import PredictionRequest, PredictionResponse  # noqa: E402
+
+RAG_ENABLED = os.getenv("RAG_ENABLED", "0") == "1"
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Charge le modèle une seule fois, avant la première requête."""
-    logger.info("Démarrage de l'API...")
-    app.state.classifier = load_model()
-    logger.info("Modèle chargé avec succès : %s", app.state.classifier.model_name)
+    app.state.rag = None
+    if RAG_ENABLED:
+        from rag.generate import RagPipeline
+        app.state.rag = RagPipeline()
     yield
-    logger.info("Arrêt de l'API")
 
 
-app = FastAPI(
-    title="Sentiment Analysis API",
-    description="Classifie le sentiment d'un avis en français (modèle du TP2).",
-    version="1.0.0",
-    lifespan=lifespan,
-)
+app = FastAPI(title="Sentiment API", lifespan=lifespan)
+if RAG_ENABLED:
+    from api.rag_router import router as rag_router
+    app.include_router(rag_router)
 
-# CORS : indispensable pour un frontend web (TP5). En production, lister les domaines autorisés.
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+@app.get("/health")
+def health():
+    return {
+        "status": "OK",
+        "model": "tfidf-logreg (TP2, models/sentiment.joblib)",
+        "model_loaded": model is not None,
+    }
 
-
-def _classifier():
-    clf = getattr(app.state, "classifier", None)
-    if clf is None:
-        raise HTTPException(status_code=503, detail="Modèle non chargé")
-    return clf
-
-
-@app.get("/", summary="Accueil")
-async def root():
-    return {"message": "Sentiment Analysis API", "docs": "/docs", "health": "/health"}
-
-
-@app.get("/health", response_model=HealthResponse, summary="Santé de l'API")
-async def health_check():
-    """Répond 200 si le modèle est chargé, 503 sinon. Appelé par les outils de déploiement (TP4)."""
-    return {"status": "OK", "model": _classifier().model_name}
-
-
-@app.post("/predict", response_model=PredictResponse, summary="Classifier un texte")
-async def predict(request: PredictRequest):
-    """Renvoie le sentiment (POSITIVE ou NEGATIVE) et la confiance.
-
-    - 422 : texte vide ou trop long (Pydantic), ou refusé par le modèle
-    - 503 : modèle non chargé
-    - 500 : erreur inattendue (journalisée côté serveur, jamais renvoyée au client)
-    """
-    clf = _classifier()
-    try:
-        result = clf.predict(request.text)
-    except Exception:
-        logger.exception("Erreur lors de la prédiction")
-        raise HTTPException(status_code=500, detail="Erreur interne du serveur") from None
-    logger.info("predict: %r -> %s (%.2f)", request.text[:50], result["label"], result["score"])
-    return result
-
-
-if __name__ == "__main__":
-    import uvicorn
-
-    uvicorn.run("api.main:app", host="0.0.0.0", port=8000, log_level="info")
+@app.post("/predict", response_model=PredictionResponse)
+def predict_endpoint(request: PredictionRequest):
+    result = predict(request.text)
+    return {
+        "text": request.text,
+        "label": result["label"],
+        "score": result["score"]
+    }

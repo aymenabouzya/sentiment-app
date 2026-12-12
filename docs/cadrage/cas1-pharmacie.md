@@ -4,40 +4,41 @@
 
 ## Besoin en une phrase (obligatoire)
 
-Détecter automatiquement si une ordonnance reçue contient tous les champs obligatoires avant sa validation en pharmacie.
+Signaler au pharmacien toute ordonnance à laquelle il manque un champ obligatoire, avant la délivrance des médicaments.
 
 ## Utilisateur final (obligatoire)
 
-Le pharmacien vérifie une ordonnance pré-sélectionnée, demande les informations manquantes au patient et confirme la validation finale.
+Le pharmacien de garde, qui reçoit une alerte au moment de la saisie au lieu de relire chaque ordonnance ligne par ligne.
 
 ## Approche retenue (obligatoire)
+
+Cocher une seule case :
 
 - [x] Règles métier
 - [ ] Machine learning
 - [ ] RAG
 - [ ] Modèle génératif seul
 
-## Justification (obligatoire)
+## Justification (obligatoire, citer au moins deux critères de la grille : (a) données étiquetées, (b) vérifiabilité, (c) coût par requête, (d) conséquence d'une erreur)
 
-(a) Les champs obligatoires sont définis par une liste stable et réglementaire, mais il n'est pas nécessaire d'avoir un jeu de données étiquetées pour appliquer ces contrôles. (b) Le résultat est directement vérifiable champ par champ et le pharmacien peut expliquer chaque alerte. (d) Une ordonnance validée à tort peut avoir des conséquences sanitaires graves, donc les décisions strictes et auditables priment sur une prédiction probabiliste.
+(a) Aucune base d'ordonnances étiquetées complètes ou incomplètes n'existe au départ, et en constituer une demanderait des mois. (b) Le pharmacien doit pouvoir expliquer au patient quel champ manque : une règle se montre, un modèle statistique non. (d) Une ordonnance validée à tort a une conséquence grave sur la santé, ce qui interdit une approche dont on ne peut pas justifier chaque décision.
 
 ## Données nécessaires et leur origine (obligatoire)
 
-Modèle d'ordonnance, liste officielle des champs obligatoires, historique anonymisé des ordonnances et règles de validation approuvées par la pharmacie. Les données personnelles et médicales doivent rester sur l'infrastructure de l'établissement.
+La liste réglementaire des champs obligatoires d'une ordonnance (prescripteur, date, posologie, durée, signature), fournie par le service pharmacie. Pour les tests, uniquement des ordonnances fictives rédigées par l'équipe : aucune ordonnance réelle n'entre dans le projet.
 
 ## Métrique de succès et seuil d'acceptation (obligatoire)
 
-Mesurer le rappel des champs manquants avec un seuil d'au moins 99 % sur les jeux contrôlés, ainsi qu'un taux de faux positifs inférieur à 5 % avant mise en production.
+Taux de champs obligatoires manquants effectivement détectés, mesuré sur un jeu de 50 ordonnances fictives dont la moitié est incomplète. Acceptation à 100 pour cent de détection, avec moins de 10 pour cent de fausses alertes.
 
 ## Conséquence d'une erreur et validation humaine prévue (obligatoire)
 
-Une alerte manquée peut retarder ou rendre dangereuse la délivrance du médicament. Tout résultat est présenté au pharmacien, qui garde seul l'autorisation de valider, et chaque exception est conservée pour audit.
+Une alerte manquée peut conduire à délivrer un médicament sur une ordonnance non conforme. Le système ne bloque donc rien seul : il affiche le champ suspect, et le pharmacien valide chaque ordonnance, signalée ou non, avant la délivrance.
 
 ## Risques éthiques ou de confidentialité (obligatoire)
 
-Les ordonnances contiennent des données médicales sensibles. Il faut minimiser les données, contrôler les accès, les chiffrer, appliquer une durée de conservation courte et éviter tout service externe générant une fuite.
+Les ordonnances sont des données de santé, protégées par la loi 09-08 au Maroc et par le RGPD en Europe. Aucune ordonnance réelle, aucun nom de patient et aucun identifiant ne sont utilisés dans ce cours, et rien n'est envoyé à un service externe.
 
 ## Approche écartée et pourquoi (facultatif)
 
-Un modèle génératif peut mal lire ou inventer un champ absent, sans garantie de vérifiabilité et avec un risque disproportionné pour le contexte sanitaire.
-
+Le machine learning : il faudrait d'abord constituer un jeu étiqueté de plusieurs milliers d'ordonnances, pour un gain nul sur une règle dont la liste des champs est déjà écrite dans le texte réglementaire.

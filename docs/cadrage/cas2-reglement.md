@@ -4,40 +4,41 @@
 
 ## Besoin en une phrase (obligatoire)
 
-Répondre aux questions des élèves et des parents sur le règlement intérieur en citant les articles pertinents du document officiel.
+Répondre aux questions des étudiants sur le règlement intérieur en citant l'article exact sur lequel la réponse s'appuie.
 
 ## Utilisateur final (obligatoire)
 
-Les élèves, parents et personnels administratifs qui cherchent une règle précise sans parcourir l'intégralité du règlement.
+Les étudiants, qui obtiennent une réponse immédiate à toute heure, et le secrétariat, qui traite aujourd'hui les mêmes questions une par une par courriel.
 
 ## Approche retenue (obligatoire)
+
+Cocher une seule case :
 
 - [ ] Règles métier
 - [ ] Machine learning
 - [x] RAG
 - [ ] Modèle génératif seul
 
-## Justification (obligatoire)
+## Justification (obligatoire, citer au moins deux critères de la grille : (a) données étiquetées, (b) vérifiabilité, (c) coût par requête, (d) conséquence d'une erreur)
 
-(b) La réponse doit être vérifiable et ancrée dans des articles existants, ce que le RAG permet via des citations. (a) Peu ou pas de questions-réponses étiquetées ne sont nécessaires si les documents officiels sont disponibles. (c) Le coût reste maîtrisé parce que seules les passages pertinents sont envoyés au modèle, au lieu d'une rédaction entièrement libre. (d) Une mauvaise interprétation peut provoquer une décision injuste, donc toute réponse doit indiquer ses sources et transmettre les cas sensibles à un humain.
+(b) La réponse doit être vérifiable : chaque réponse affiche l'article et la page du règlement, ce qu'aucun modèle génératif seul ne garantit. (a) Aucune base de questions étiquetées n'existe, ce qui écarte l'apprentissage supervisé. (c) Quelques dizaines de questions par jour seulement, donc le coût par appel d'un modèle de langage reste acceptable.
 
 ## Données nécessaires et leur origine (obligatoire)
 
-Version courante du règlement, annexes, procédures internes et historique des questions validées. Les documents seront indexés avec un numéro de version, une date et des références d'article explicites.
+Le règlement intérieur en PDF et les notes de service publiées par la direction, documents publics de l'école, découpés en passages et indexés. Les textes sont mis à jour une fois par an, l'index est reconstruit à chaque révision.
 
 ## Métrique de succès et seuil d'acceptation (obligatoire)
 
-Mesurer la fidélité aux sources, la présence de citations pertinentes et la satisfaction des utilisateurs ; objectif initial de 90 % de réponses correctes avec citation sur le jeu de questions validé.
+Part de réponses correctes accompagnées de la citation exacte, mesurée sur un jeu de 20 questions réelles fournies par le secrétariat. Acceptation à partir de 0,90, et zéro réponse citant un article qui n'existe pas.
 
 ## Conséquence d'une erreur et validation humaine prévue (obligatoire)
 
-Une réponse erronée peut modifier une sanction, une absence ou une demande d'inscription. Les cas ambigus, disciplinaires ou sensibles sont transmis à l'administration, qui valide la réponse avant engagement.
+Une réponse fausse induit l'étudiant en erreur sur ses droits ou ses obligations. L'interface affiche donc toujours l'extrait cité pour qu'il puisse vérifier lui-même, et rappelle que le secrétariat reste l'interlocuteur en cas de doute.
 
 ## Risques éthiques ou de confidentialité (obligatoire)
 
-Les questions peuvent révéler des données personnelles ou des situations sensibles. Il faut ne stocker que les éléments nécessaires, restreindre les accès aux personnels autorisés et avertir l'utilisateur qu'il ne faut pas communiquer de données personnelles.
+Les questions posées peuvent contenir un nom, un numéro d'étudiant ou une situation personnelle : aucune question n'est conservée après la réponse, et seuls les documents officiels entrent dans l'index.
 
 ## Approche écartée et pourquoi (facultatif)
 
-Un modèle génératif seul est écarté parce qu'il peut produire une réponse plausible mais non conforme à la version officielle, sans lien vérifiable vers un article.
-
+Le modèle génératif seul : il produirait des réponses plausibles mais inventerait des numéros d'articles, ce qui est exactement le risque que (b) nous demande d'éliminer.

@@ -16,6 +16,11 @@ models/*
 data/*
 !data/.gitkeep
 !data/sample_reviews.csv
+!data/corpus/
+!data/corpus/*.md
+!data/eval/
+!data/eval/*.jsonl
+data/chroma/
 mlruns/
 mlflow.db
 
@@ -34,9 +39,11 @@ htmlcov/
 .hypothesis/
 .mypy_cache/
 .ruff_cache/
-src/sentiment_app/modele/*.joblib
-docs/livrable-tp4.txt
-installateur/build/
-installateur/Output/
 !data/jeu_or.csv
+
+# TP5
 !data/avis_exemple.csv
+
+# TP6 / TP7 and local build artifacts
+installateur/Output/
+src/sentiment_app/modele/*.joblib

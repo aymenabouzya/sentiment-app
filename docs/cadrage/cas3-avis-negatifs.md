@@ -4,40 +4,41 @@
 
 ## Besoin en une phrase (obligatoire)
 
-Classifier les avis clients puis prioriser les avis négatifs les plus urgents afin que l'équipe de relation client puisse répondre rapidement.
+Classer automatiquement les avis clients en positifs et négatifs pour faire remonter les négatifs en tête de la file de traitement.
 
 ## Utilisateur final (obligatoire)
 
-Les agents du service client consultent une file triée par sentiment et urgence, avec la possibilité de corriger la priorité.
+L'équipe relation client, qui répond d'abord aux clients mécontents au lieu de lire les avis dans leur ordre d'arrivée.
 
 ## Approche retenue (obligatoire)
+
+Cocher une seule case :
 
 - [ ] Règles métier
 - [x] Machine learning
 - [ ] RAG
 - [ ] Modèle génératif seul
 
-## Justification (obligatoire)
+## Justification (obligatoire, citer au moins deux critères de la grille : (a) données étiquetées, (b) vérifiabilité, (c) coût par requête, (d) conséquence d'une erreur)
 
-(a) Des milliers d'avis associés à des notes ou à des décisions antérieures peuvent fournir des données étiquetées. (c) Le coût par avis est faible une fois le modèle entraîné, ce qui convient à un grand volume quotidien. (d) Rater un avis négatif très urgent peut retardé une résolution, mais une erreur reste corrigible par l'équipe humaine, donc le risque est acceptable si le classement est explicable et révisable.
+(a) Les avis s'étiquettent à très faible coût à partir de la note en étoiles déjà saisie par le client. (c) Plusieurs milliers d'avis arrivent chaque jour : un classifieur coûte une fraction de milliseconde par avis, là où un appel à un modèle de langage se paierait à chaque fois. (d) Un avis mal classé est simplement traité plus tard, et l'agent le requalifie d'un clic.
 
 ## Données nécessaires et leur origine (obligatoire)
 
-Avis textuels, note attribuée, catégorie du produit, date, langue et statut de résolution provenant de la plateforme e-commerce, ainsi que des étiquettes validées par les agents sur un échantillon représentatif.
+Un jeu public d'avis en français avec leur note pour l'entraînement, et un export anonymisé des avis du site pour l'évaluation. Les avis sont séparés en jeux d'entraînement, de validation et de test avant tout travail de modélisation.
 
 ## Métrique de succès et seuil d'acceptation (obligatoire)
 
-Utiliser le F1 macro sur un jeu de test, avec rappel supérieur à 90 % sur la classe négative et un délai médian de prise en charge réduit de 20 % par rapport au classement actuel.
+Rappel sur la classe négative, mesuré sur un jeu de test tenu à l'écart : acceptation à partir de 0,90. Le rappel prime sur la précision, car manquer un client mécontent coûte plus cher que relire un avis positif.
 
 ## Conséquence d'une erreur et validation humaine prévue (obligatoire)
 
-Un avis négatif mal classé peut rester sans réponse ou être traité trop tard. Les agents peuvent corriger la priorité et chaque correction alimente un processus de révision avant réentraînement.
+Un avis négatif classé positif retarde la réponse de quelques heures, sans conséquence irréversible. L'agent peut requalifier n'importe quel avis, et chaque requalification alimente le jeu de réentraînement.
 
 ## Risques éthiques ou de confidentialité (obligatoire)
 
-Les avis peuvent contenir des noms, coordonnées ou informations sur des personnes. Il faut anonymiser les données, limiter l'accès aux équipes autorisées, surveiller les biais linguistiques et n'envoyer aucun contenu à un fournisseur tiers sans accord.
+Les avis peuvent citer un nom, un numéro de commande ou une adresse : anonymisation avant stockage. Il faut aussi surveiller le biais entre avis courts et avis détaillés, les premiers étant plus souvent mal classés.
 
 ## Approche écartée et pourquoi (facultatif)
 
-Les règles par mots-clés sont écartées parce que les formulations négatives sont diverses, ironiques ou contextualisées, et leur maintien devient fragile avec le volume.
-
+Les règles par mots-clés : testées en interne, elles plafonnent autour de 60 pour cent d'exactitude parce que la négation et l'ironie leur échappent (« rien à redire » est compté comme négatif).

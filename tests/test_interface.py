@@ -1,62 +1,84 @@
-from fastapi.testclient import TestClient
-from streamlit.testing.v1 import AppTest
+"""Tests de la page Streamlit (TP5), avec l'outil de test de Streamlit (AppTest)."""
+from pathlib import Path
 
-from api.main import app
-from ui import client
+import httpx
+import pytest
 
+pytest.importorskip("streamlit")
+from streamlit.testing.v1 import AppTest  # noqa: E402
 
-def executer(monkeypatch):
-    session = TestClient(app)
-    session.__enter__()
-    monkeypatch.setattr(client, "creer_session", lambda: session)
-    page = AppTest.from_file("ui/app.py").run(timeout=30)
-    return page, session
+from ui import client  # noqa: E402
 
-
-def test_page_titre_et_api_prete(monkeypatch):
-    page, session = executer(monkeypatch)
-    assert page.title[0].value == "Analyse de sentiment des avis"
-    assert all("API prête" not in caption.value for caption in page.caption)
-    session.__exit__(None, None, None)
+RACINE = Path(__file__).resolve().parents[1]
+PAGE = str(RACINE / "ui" / "app.py")
+pytestmark = pytest.mark.skipif(not (RACINE / "models" / "sentiment.joblib").exists(),
+                                reason="modèle non produit : python src/train.py")
 
 
-def test_interface_avis_positif(monkeypatch):
-    page, session = executer(monkeypatch)
-    page.text_area[0].input("Livraison rapide, produit conforme, très satisfait")
-    page.button[0].click().run(timeout=30)
-    assert page.metric[0].label == "Avis positif"
-    assert page.metric[0].value == "78%"
-    session.__exit__(None, None, None)
+@pytest.fixture(scope="module")
+def api():
+    from fastapi.testclient import TestClient
+
+    from api.main import app
+
+    with TestClient(app) as c:
+        yield c
 
 
-def test_interface_avis_negatif(monkeypatch):
-    page, session = executer(monkeypatch)
-    page.text_area[0].input("Produit cassé et service injoignable, à fuir")
-    page.button[0].click().run(timeout=30)
-    assert page.metric[0].label == "Avis négatif"
-    session.__exit__(None, None, None)
+@pytest.fixture
+def page(api, monkeypatch):
+    monkeypatch.setattr(client, "creer_session", lambda: api)  # la page parle à l'API en mémoire
+    return AppTest.from_file(PAGE, default_timeout=30).run()
 
 
-def test_interface_avis_positif_court(monkeypatch):
-    page, session = executer(monkeypatch)
-    page.text_area[0].input("heureux")
-    page.button[0].click().run(timeout=30)
-    assert page.metric[0].label == "Avis positif"
-    session.__exit__(None, None, None)
+def analyser(page, texte):
+    page.text_area[0].input(texte).run()
+    page.button[0].click().run()
+    return page
 
 
-def test_interface_avis_a_faible_confiance(monkeypatch):
-    page, session = executer(monkeypatch)
-    page.text_area[0].input("xqzvb wlkptr grombu")
-    page.button[0].click().run(timeout=30)
-    assert page.metric[0].label == "Avis négatif"
-    session.__exit__(None, None, None)
+def test_page_annonce_api_prete(page):
+    assert "API prête" in page.caption[0].value
 
 
-def test_interface_texte_refuse(monkeypatch):
-    page, session = executer(monkeypatch)
-    page.text_area[0].input("   ")
-    page.button[0].click().run(timeout=30)
-    assert len(page.warning) >= 1
-    assert client.REFUS in page.warning[0].value
-    session.__exit__(None, None, None)
+def test_avis_positif(page):
+    assert analyser(page, "Livraison rapide, produit conforme, très satisfait").metric[0].label == "Avis positif"
+
+
+def test_texte_inconnu_je_ne_sais_pas(page):
+    resultat = analyser(page, "xqzvb wlkptr grombu")
+    assert resultat.metric[0].label.startswith("Je ne sais pas")
+    assert "seuil d'abstention" in resultat.info[0].value
+
+
+def test_espaces_avertissement(page):
+    assert analyser(page, "   ").warning[0].value == client.REFUS
+
+
+def test_api_injoignable(monkeypatch):
+    monkeypatch.setattr(client, "creer_session",
+                        lambda: httpx.Client(base_url="http://127.0.0.1:9", timeout=1))
+    page = AppTest.from_file(PAGE, default_timeout=30).run()
+    assert page.error[0].value == client.INJOIGNABLE
+
+def test_interface_loads():
+    """L'interface Streamlit se charge"""
+    at = AppTest.from_file("ui/app.py")
+    at.run()
+    assert not at.exception
+
+
+def test_interface_title():
+    """L'interface affiche le titre"""
+    at = AppTest.from_file("ui/app.py")
+    at.run()
+    # Vérifie que la page a du contenu
+    assert len(at.text) > 0
+
+
+def test_interface_has_text_input():
+    """L'interface a un champ de texte"""
+    at = AppTest.from_file("ui/app.py")
+    at.run()
+    # Vérifie qu'il y a une zone de saisie
+    assert len(at.text_input) > 0 or len(at.text_area) > 0

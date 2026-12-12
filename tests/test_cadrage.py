@@ -48,8 +48,7 @@ def test_sections_are_filled(cadrage_dir: Path):
             body = section_body(text, title)
             # ignorer les lignes de consigne (citations) et les cases à cocher
             body = "\n".join(
-                line
-                for line in body.splitlines()
+                line for line in body.splitlines()
                 if line.strip() and not line.startswith(">") and not line.startswith("- [")
             )
             if len(body) < 20:

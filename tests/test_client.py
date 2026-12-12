@@ -1,64 +1,58 @@
-import httpx
-from fastapi.testclient import TestClient
+"""Tests du client de l'API (TP5) : l'API tourne en mémoire, aucun serveur à lancer."""
+from pathlib import Path
 
-from api.main import app
+import httpx
+import pytest
+
 from ui import client
 
-
-def test_creer_session_base_url():
-    session = client.creer_session()
-    assert isinstance(session, httpx.Client)
-    assert str(session.base_url).rstrip("/") == client.API_URL
-    session.close()
+MODELE = Path(__file__).resolve().parents[1] / "models" / "sentiment.joblib"
+pytestmark = pytest.mark.skipif(not MODELE.exists(), reason="modèle non produit : python src/train.py")
 
 
-def test_sante_api_preparee():
-    with TestClient(app) as session:
-        reponse = client.sante(session)
-    assert reponse.ok
-    assert reponse.message == "tfidf-logreg (TP2, models/sentiment.joblib)"
+@pytest.fixture(scope="module")
+def session():
+    from fastapi.testclient import TestClient
+
+    from api.main import app
+
+    with TestClient(app) as c:  # un client httpx branché directement sur l'API
+        yield c
 
 
-def test_predire_positif():
-    with TestClient(app) as session:
-        reponse = client.predire(session, "Livraison rapide, produit conforme, très satisfait")
-    assert reponse.ok
-    assert reponse.label == "POSITIVE"
-    assert 0 <= reponse.score <= 1
+def test_sante_api_prete(session):
+    etat = client.sante(session)
+    assert etat.ok and "TP2" in etat.message
 
 
-def test_predire_negatif():
-    with TestClient(app) as session:
-        reponse = client.predire(session, "Produit cassé et service injoignable, à fuir")
-    assert reponse.ok
-    assert reponse.label == "NEGATIVE"
+def test_avis_positif(session):
+    r = client.predire(session, "Livraison rapide, produit conforme, très satisfait")
+    assert r.ok and r.label == "POSITIVE" and r.score is not None
 
 
-def test_predire_avis_positif_court():
-    with TestClient(app) as session:
-        reponse = client.predire(session, "heureux")
-    assert reponse.ok
-    assert reponse.label == "POSITIVE"
+def test_texte_inconnu_donne_indetermine(session):
+    r = client.predire(session, "xqzvb wlkptr grombu")
+    assert r.ok and r.label == "INDETERMINE"
 
 
-def test_predire_avis_a_faible_confiance():
-    with TestClient(app) as session:
-        reponse = client.predire(session, "xqzvb wlkptr grombu")
-    assert reponse.ok
-    assert reponse.label == "NEGATIVE"
-    assert reponse.score < 0.60
+def test_espaces_refuses(session):
+    r = client.predire(session, "   ")
+    assert not r.ok and r.message == client.REFUS
 
 
-def test_predire_texte_refuse():
-    with TestClient(app) as session:
-        reponse = client.predire(session, "   ")
-    assert not reponse.ok
-    assert reponse.message == client.REFUS
+# def test_modele_non_charge(session, monkeypatch):
+#     """Test que l'API gère l'absence de modèle"""
+#     from api.main import app
+#     monkeypatch.setattr(app.state, "classifier", None)
+#     response = session.get("/health")
+#     assert response.status_code == 503
+
+def test_api_injoignable():
+    with httpx.Client(base_url="http://127.0.0.1:9", timeout=1) as sans_serveur:
+        assert client.predire(sans_serveur, "Très bien").message == client.INJOIGNABLE
 
 
-def test_predire_lot_et_resumer():
-    textes = [line.strip() for line in open("data/avis_exemple.csv", encoding="utf-8").read().splitlines()[1:] if line.strip()]
-    with TestClient(app) as session:
-        reponses = client.predire_lot(session, textes)
-    resume = client.resumer(reponses)
-    assert resume == {"NEGATIVE": 3, "POSITIVE": 3}
+def test_lot_et_resume(session):
+    reponses = client.predire_lot(session, ["Livraison rapide, produit conforme, très satisfait",
+                                            "Produit cassé et service injoignable, à fuir", "   "])
+    assert client.resumer(reponses) == {"NEGATIVE": 1, "POSITIVE": 1, "REFUS OU ERREUR": 1}

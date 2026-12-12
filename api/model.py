@@ -1,44 +1,33 @@
-"""Raccord entre l'API et le modèle entraîné au TP2.
-
-L'API n'entraîne rien et ne connaît pas scikit-learn : elle appelle la fonction
-predict() de src/predict.py, qui charge models/sentiment.joblib une seule fois.
-"""
-import sys
+import logging
+import os
 from pathlib import Path
-from typing import Literal, TypedDict
 
-RACINE = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RACINE / "src"))
-from predict import charger_modele  # noqa: E402  (fonctions du TP2)
-from predict import predict as _predict  # noqa: E402
+import joblib
 
-SentimentLabel = Literal["POSITIVE", "NEGATIVE"]
+logger = logging.getLogger("uvicorn.error")
+MODEL_PATH = Path(os.getenv("MODEL_PATH", "models/sentiment.joblib"))
+SEUIL_ABSTENTION = 0.60
 
 
-class SentimentPrediction(TypedDict):
-    label: SentimentLabel
-    score: float
-    text: str
+def load_model(path: Path | None = None):
+    global model
+    chemin = Path(path) if path else MODEL_PATH
+    if not chemin.exists():
+        raise FileNotFoundError(f"{chemin} non trouve")
+    model = joblib.load(chemin)
+    logger.info("Modele charge depuis %s", chemin)
+    return model
 
 
-class SentimentClassifier:
-    """Enveloppe du modèle TP2 avec l'interface attendue par l'API."""
+model = load_model()
 
-    model_name = "tfidf-logreg (TP2, models/sentiment.joblib)"
+def predict(text: str) -> dict:
+    """Prédiction avec abstention si confiance < seuil"""
+    proba = model.predict_proba([text])[0]
+    score = max(proba)
 
-    def __init__(self) -> None:
-        pipeline = charger_modele()
-        classes = {str(label) for label in pipeline.classes_}
-        if classes != {"negative", "positive"}:
-            raise RuntimeError(f"Classes inattendues du modèle : {sorted(classes)}")
+    if score < SEUIL_ABSTENTION:
+        return {"label": "INDETERMINE", "score": float(score)}
 
-    def predict(self, text: str) -> SentimentPrediction:
-        """Renvoie le sentiment prédit et son score de confiance."""
-        result = _predict(text)
-        label: SentimentLabel = "POSITIVE" if result["label"] == "positive" else "NEGATIVE"
-        return {"label": label, "score": result["score"], "text": text[:100]}
-
-
-def load_model() -> SentimentClassifier:
-    """Construit le classifier (le cache de chargement est dans src/predict.py)."""
-    return SentimentClassifier()
+    label = model.classes_[proba.argmax()].upper()  # ← Ajoute .upper()
+    return {"label": label, "score": float(score)}

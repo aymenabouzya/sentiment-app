@@ -2,41 +2,50 @@
 
 ## Architecture
 
-- `ui/app.py` affiche uniquement la page et orchestre les composants Streamlit.
-- `ui/client.py` encapsule toute la communication HTTP avec `httpx` et traduit les codes de réponse.
-- L'API FastAPI reste responsable du chargement du modèle et du calcul du verdict.
+- `ui/app.py` présente l'analyse d'un avis, l'analyse d'un CSV et, dans la
+  version finale, un onglet d'assistant pour les supports TP6/TP7.
+- `ui/client.py` encapsule les appels HTTP à FastAPI et traduit les réponses
+  en verdicts ou messages d'erreur compréhensibles.
+- L'API charge le modèle et calcule les prédictions; l'interface n'importe ni
+  `predict()` ni le fichier `.joblib`.
 
 ## Pourquoi l'interface n'importe-t-elle jamais le modèle ?
 
-L'interface doit pouvoir être remplacée ou déployée séparément sans connaître scikit-learn, les fichiers `.joblib` ou la logique du TP2. Elle reçoit uniquement un verdict et un score depuis l'API. Cette séparation évite les doubles chargements, rend les tests reproductibles avec `TestClient`, et permet de déployer l'API et Streamlit sur des ports ou des machines différents.
+Elle reste indépendante de scikit-learn, du modèle sérialisé et des détails
+d'entraînement. Un modèle peut être remplacé sans modifier la page, et l'API
+reste l'unique endroit qui applique le contrat de prédiction.
 
 ## Quel verdict est affiché ?
 
-L'API renvoie toujours le verdict prédit par le modèle : `POSITIVE` ou `NEGATIVE`. Streamlit affiche ce verdict avec le score de confiance. Un score faible signale une prédiction incertaine, même si un des deux verdicts est affiché.
+L'API peut renvoyer `POSITIVE`, `NEGATIVE` ou `INDETERMINE`. L'interface rend
+le troisième verdict explicite : la confiance est sous le seuil d'abstention
+et un humain doit trancher. Un score faible n'est pas présenté comme une
+prédiction certaine.
 
 ## Que voit l'utilisateur quand l'API tombe ?
 
-Le client tente `/health` à chaque exécution. Si la connexion échoue, Streamlit affiche « API injoignable : lancez d’abord uvicorn api.main:app ». Pour un modèle absent, il affiche « Modèle non chargé ». Les erreurs HTTP sont aussi traduites en avertissement ou message lisible, sans exposer de détails techniques sur la page.
+Le client vérifie la disponibilité de l'API et traduit une connexion
+impossible en message indiquant de lancer FastAPI. Les erreurs de validation
+et d'indisponibilité sont affichées sans prétendre qu'une prédiction a réussi.
 
-## Lancement local
+## Analyse d'un fichier
 
-```powershell
-uvicorn api.main:app --reload
-streamlit run ui/app.py
-```
+L'onglet « Un fichier d'avis » accepte un CSV contenant une colonne `text`,
+affiche les prédictions et le résumé des verdicts, puis permet de télécharger
+les résultats sous forme de CSV. Les résultats dépendent du modèle présent sur
+le poste; vérifiez-les avec `data/avis_exemple.csv`.
 
-La page est accessible sur http://localhost:8501 et l'API sur http://127.0.0.1:8000.
+## Extension ajoutée après le TP5
 
-## Test du lot
-
-Le fichier `data/avis_exemple.csv` contient six avis. Le lot attendu est résumé ainsi : `{'NEGATIVE': 3, 'POSITIVE': 3}`. Le tableau affiché peut être téléchargé sous le nom `resultats.csv`.
+Le TP7 ajoute « Assistant du cours ». Cet onglet appelle les routes RAG
+`/v1/rag/*` quand l'API est démarrée avec `RAG_ENABLED=1`, que les dépendances
+RAG et l'index sont prêts, et qu'Ollama est disponible localement. Le
+déploiement Docker Compose du TP6 garde volontairement le RAG désactivé : son
+image n'embarque ni Ollama ni les dépendances lourdes d'embedding.
 
 ## Validation
 
-```powershell
-python src/make_demo.py
-python src/train.py
-python -m pytest -q
-ruff check .
-mypy api
-```
+Les résultats historiques du TP5 sont consignés dans les contrôles T28 à T34
+de `MARCHE-A-SUIVRE-TP5.md`. Le nombre de tests de la version finale évolue
+avec les TP suivants; utilisez `python -m pytest -q` pour relever le résultat
+de votre propre checkout plutôt que de reprendre un ancien total.

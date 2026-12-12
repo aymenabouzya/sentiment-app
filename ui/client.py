@@ -1,25 +1,28 @@
-"""Client HTTP entre l'interface Streamlit et l'API FastAPI (TP5)."""
+"""Client HTTP de l'API (TP5) : tout ce que l'interface sait de l'API passe par ce module.
 
+L'interface n'importe jamais predict() ni le fichier .joblib : elle envoie des requêtes à
+l'API du TP3, corrigée au TP4, et traduit chaque réponse en message pour l'utilisateur.
+"""
 import os
 from collections import Counter
 from dataclasses import dataclass
 
 import httpx
 
-API_URL = os.getenv("API_URL", "http://127.0.0.1:8000").rstrip("/")
+API_URL = os.environ.get("API_URL", "http://127.0.0.1:8000")
 VERDICTS = {
     "POSITIVE": "Avis positif",
     "NEGATIVE": "Avis négatif",
+    "INDETERMINE": "Je ne sais pas : à faire vérifier par un humain",
 }
-REFUS = "Texte refusé : vide, fait d'espaces, ou de plus de 2000 caractères"
-SANS_MODELE = "Modèle non chargé"
-INJOIGNABLE = "API injoignable : lancez d’abord uvicorn api.main:app"
-ERREUR_API = "Erreur interne de l'API"
+INJOIGNABLE = "API injoignable : lancez d'abord uvicorn api.main:app"
+REFUS = "Texte refusé : vide, fait d'espaces, ou de plus de 2000 caractères."
+SANS_MODELE = "Modèle non chargé : python src/train.py, puis relancer l'API."
 
 
 @dataclass
 class Reponse:
-    """Verdict ou message prêt à afficher dans Streamlit."""
+    """Ce que l'interface affiche : un verdict, ou un message d'erreur lisible."""
 
     ok: bool
     label: str | None = None
@@ -28,53 +31,40 @@ class Reponse:
 
 
 def creer_session() -> httpx.Client:
-    """Crée la connexion HTTP utilisée par la page."""
-    return httpx.Client(base_url=API_URL, timeout=10.0)
+    """La connexion à l'API. Les tests la remplacent par un client en mémoire."""
+    return httpx.Client(base_url=API_URL, timeout=10)
 
 
 def sante(session: httpx.Client) -> Reponse:
-    """Interroge GET /health sans exposer les détails HTTP à la page."""
     try:
-        reponse = session.get("/health")
-    except httpx.RequestError:
-        return Reponse(ok=False, message=INJOIGNABLE)
-    if reponse.status_code == 200:
-        corps = reponse.json()
-        return Reponse(ok=True, message=str(corps.get("model", "modèle inconnu")))
-    if reponse.status_code == 503:
-        return Reponse(ok=False, message=SANS_MODELE)
-    return Reponse(ok=False, message=ERREUR_API)
+        r = session.get("/health")
+    except httpx.TransportError:
+        return Reponse(False, message=INJOIGNABLE)
+    if r.status_code == 200:
+        return Reponse(True, message=r.json()["model"])
+    return Reponse(False, message=SANS_MODELE if r.status_code == 503 else f"Erreur de l'API ({r.status_code}).")
 
 
 def predire(session: httpx.Client, texte: str) -> Reponse:
-    """Envoie un avis à POST /predict et traduit son résultat ou son erreur."""
     try:
-        reponse = session.post("/predict", json={"text": texte})
-    except (httpx.RequestError, httpx.HTTPError):
-        return Reponse(ok=False, message=INJOIGNABLE)
-
-    if reponse.status_code == 200:
-        corps = reponse.json()
-        return Reponse(
-            ok=True,
-            label=str(corps["label"]),
-            score=float(corps["score"]),
-        )
-    if reponse.status_code == 422:
-        return Reponse(ok=False, message=REFUS)
-    if reponse.status_code == 503:
-        return Reponse(ok=False, message=SANS_MODELE)
-    return Reponse(ok=False, message=ERREUR_API)
+        r = session.post("/predict", json={"text": texte})
+    except httpx.TransportError:
+        return Reponse(False, message=INJOIGNABLE)
+    if r.status_code == 200:
+        corps = r.json()
+        return Reponse(True, label=corps["label"], score=corps["score"])
+    if r.status_code == 422:
+        return Reponse(False, message=REFUS)
+    if r.status_code == 503:
+        return Reponse(False, message=SANS_MODELE)
+    return Reponse(False, message=f"Erreur interne de l'API ({r.status_code}).")
 
 
 def predire_lot(session: httpx.Client, textes: list[str]) -> list[Reponse]:
-    """Prédit chaque avis, dans l'ordre, en conservant une réponse par ligne."""
     return [predire(session, texte) for texte in textes]
 
 
 def resumer(reponses: list[Reponse]) -> dict[str, int]:
-    """Compte les verdicts positifs et négatifs."""
-    comptes: Counter[str] = Counter(r.label for r in reponses if r.ok and r.label in VERDICTS)
-    return {
-        label: comptes[label] for label in ("NEGATIVE", "POSITIVE")
-    }
+    """Nombre d'avis par verdict ; les refus et les erreurs sont comptés à part."""
+    compte = Counter(r.label if r.ok else "REFUS OU ERREUR" for r in reponses)
+    return dict(sorted(compte.items()))
