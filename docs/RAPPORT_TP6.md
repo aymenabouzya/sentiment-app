@@ -1,6 +1,6 @@
 # Rapport de TP6 : conteneuriser l'API et la déployer avec Docker Compose
 
-Binôme : ............................................   Date : ............
+Binôme : Aymen Abouzya et Yassine Benkassou   Date : ............
 
 Remplissez ce fichier au fil du TP. Les mesures sont celles de votre poste et
 servent à répondre aux questions de la fin; ne recopiez pas les ordres de
@@ -50,5 +50,5 @@ Décrivez ce que vous avez fait et comment vous l'avez vérifié.
 
 | Membre | Contributions |
 |---|---|
-| | |
-| | |
+| Aymen Abouzya | |
+| Yassine Benkassou | |

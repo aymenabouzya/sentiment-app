@@ -1,6 +1,6 @@
 # Rapport du TP7 : RAG local
 
-Binôme : ........................ et ........................ · Date : ............
+Binôme : Aymen Abouzya et Yassine Benkassou · Date : ............
 
 Machine : ........................ · Ollama : ........................ · modèle de langage : ........................
 
@@ -53,5 +53,5 @@ de l'index construits.
 
 | Membre | Contributions |
 |---|---|
-| | |
-| | |
+| Aymen Abouzya | |
+| Yassine Benkassou | |
